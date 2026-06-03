@@ -1,16 +1,43 @@
 use crossterm::{
-    cursor, execute,
+    cursor,
+    event::{self, Event, KeyCode, KeyModifiers},
+    execute,
     terminal::{self, ClearType},
 };
 use std::io::{stdout, Write};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
 fn main() {
+    let mut stdout = stdout_setup();
+    let width = 53;
+    let height = 213;
+
+    for _ in 0..width * height {
+        print!("@");
+    }
+    stdout.flush().unwrap();
+
+       
+    ctrl_c_loop();   
+
+}
+
+fn ctrl_c_loop() {
+    loop {
+        if event::poll(std::time::Duration::from_millis(100)).unwrap() && let Event::Key(key) = event::read().unwrap() && key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+            break;
+        }
+    }
+    terminal::disable_raw_mode().unwrap();
+    println!("\r\nBye!");
+}
+
+fn stdout_setup() -> std::io::Stdout {
     std::panic::set_hook(Box::new(|info| {
         terminal::disable_raw_mode().unwrap();
-        eprintln!("{info}");
-    }));
+        eprintln!("{info}"); 
+    }   
+    )
+    );
 
     terminal::enable_raw_mode().unwrap();
 
@@ -21,26 +48,6 @@ fn main() {
         cursor::MoveTo(0, 0)
     )
     .unwrap();
-
-    let running = Arc::new(AtomicBool::new(true));
-    let r = running.clone();
-    ctrlc::set_handler(move || {
-        r.store(false, Ordering::SeqCst);
-    })
-    .unwrap();
-
-    let width = 53;
-    let height = 213;
-
-    for _ in 0..width * height {
-        print!("@");
-    }
-    stdout.flush().unwrap();
-
-    while running.load(Ordering::SeqCst) {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-
-    terminal::disable_raw_mode().unwrap();
-    println!("\r\nBye!");
+    
+    stdout
 }
